@@ -2,6 +2,8 @@ package v1
 
 import "github.com/gogf/gf/v2/frame/g"
 
+// 入参出参定义，实际 Post /order/create 命中的是Controller的Create方法
+
 type CreateReq struct {
 	g.Meta    `path:"/order/create" method:"post" tags:"Order" summary:"Create order and deduct stock"`
 	UserId    int64 `json:"userId" v:"required|min:1#userId不能为空|userId必须大于0" dc:"用户ID"`
