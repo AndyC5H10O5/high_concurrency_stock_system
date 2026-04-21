@@ -8,6 +8,7 @@ import (
 	"github.com/gogf/gf/v2/os/gcmd"
 
 	"high_concurrency_stock_system/internal/controller/order"
+	"high_concurrency_stock_system/internal/controller/stock"
 )
 
 var (
@@ -21,6 +22,7 @@ var (
 				group.Middleware(ghttp.MiddlewareHandlerResponse)
 				group.Bind(
 					order.NewV1(),
+					stock.NewV1(),
 				)
 			})
 			s.Run()
