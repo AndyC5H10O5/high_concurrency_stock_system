@@ -3,7 +3,9 @@ package service
 import (
 	"context"
 	"fmt"
+	"strings"
 
+	"github.com/google/uuid"
 	"high_concurrency_stock_system/internal/dao"
 	"high_concurrency_stock_system/internal/model"
 	"high_concurrency_stock_system/internal/model/entity"
@@ -14,7 +16,6 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 	"github.com/gogf/gf/v2/util/gconv"
-	"github.com/gogf/gf/v2/util/grand"
 )
 
 type IOrder interface {
@@ -53,6 +54,11 @@ func Order() IOrder {
 	return localOrder // 返回接口实例
 }
 
+func generateOrderNo() string {
+	// UUID-based order number to avoid collisions under high concurrency.
+	return "ORD" + strings.ReplaceAll(uuid.NewString(), "-", "")
+}
+
 // ----------------
 //    服务逻辑实现
 // ----------------
@@ -60,7 +66,7 @@ func Order() IOrder {
 func (s *sOrder) Create(ctx context.Context, in model.CreateOrderInput) (out model.CreateOrderOutput, err error) {
 	var (
 		stockColumns = dao.Stock.Columns()
-		orderNo      = fmt.Sprintf("ORD%d%04d", gtime.Now().TimestampMilli(), grand.N(0, 10000))
+		orderNo      = generateOrderNo()
 	)
 
 	// 事务开启
