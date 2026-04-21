@@ -24,26 +24,38 @@ type IOrder interface {
 
 type sOrder struct{}
 
-func NewOrder() *sOrder {
-	return &sOrder{}
-}
+// -------------------------
+// 	  程序启动时：服务注册
+// ------------------------
 
 func init() {
-	RegisterOrder(NewOrder())
+	RegisterOrder(NewOrder()) // 注册
 }
 
-var localOrder IOrder
-
-func Order() IOrder {
-	if localOrder == nil {
-		panic("implement not found for interface IOrder, forgot register?")
-	}
-	return localOrder
+func NewOrder() *sOrder {
+	return &sOrder{}  // 实际服务
 }
 
 func RegisterOrder(i IOrder) {
 	localOrder = i
 }
+
+var localOrder IOrder // 为接口实例赋值: sOrder{}
+
+// ----------------
+//     调用阶段
+// ----------------
+
+func Order() IOrder {
+	if localOrder == nil {
+		panic("implement not found for interface IOrder, forgot register?")
+	}
+	return localOrder // 返回接口实例
+}
+
+// ----------------
+//    服务逻辑实现
+// ----------------
 
 func (s *sOrder) Create(ctx context.Context, in model.CreateOrderInput) (out model.CreateOrderOutput, err error) {
 	var (
@@ -51,7 +63,9 @@ func (s *sOrder) Create(ctx context.Context, in model.CreateOrderInput) (out mod
 		orderNo      = fmt.Sprintf("ORD%d%04d", gtime.Now().TimestampMilli(), grand.N(0, 10000))
 	)
 
+	// 事务开启
 	err = g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		// 扣减库存（悲观锁）（QPS锁死300）
 		updateResult, execErr := tx.Model(dao.Stock.Table()).
 			Ctx(ctx).
 			WhereGTE(stockColumns.AvailableStock, in.Quantity).
@@ -66,14 +80,16 @@ func (s *sOrder) Create(ctx context.Context, in model.CreateOrderInput) (out mod
 			return execErr
 		}
 
+		// 检查是否扣减成功
 		affectedRows, affectedErr := updateResult.RowsAffected()
 		if affectedErr != nil {
 			return affectedErr
 		}
 		if affectedRows == 0 {
-			return gerror.New("库存不足")
+			return gerror.New("库存不足") // 事务回滚
 		}
 
+		// 创建订单
 		orderID, insertErr := tx.Model(dao.Orders.Table()).
 			Ctx(ctx).
 			Data(do.Orders{
@@ -88,6 +104,7 @@ func (s *sOrder) Create(ctx context.Context, in model.CreateOrderInput) (out mod
 			return insertErr
 		}
 
+		// 获取剩余库存
 		remainingValue, valueErr := tx.Model(dao.Stock.Table()).
 			Ctx(ctx).
 			Where(stockColumns.ProductId, in.ProductId).
@@ -96,6 +113,7 @@ func (s *sOrder) Create(ctx context.Context, in model.CreateOrderInput) (out mod
 			return valueErr
 		}
 
+		// 返回结果
 		out = model.CreateOrderOutput{
 			OrderId:        orderID,
 			OrderNo:        orderNo,
@@ -103,7 +121,7 @@ func (s *sOrder) Create(ctx context.Context, in model.CreateOrderInput) (out mod
 			Quantity:       in.Quantity,
 			RemainingStock: gconv.Int64(remainingValue),
 		}
-		return nil
+		return nil // 事务提交
 	})
 
 	return out, err
