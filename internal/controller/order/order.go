@@ -33,3 +33,20 @@ func (c *ControllerV1) Create(ctx context.Context, req *v1.CreateReq) (res *v1.C
 		RemainingStock: out.RemainingStock,
 	}, nil
 }
+
+func (c *ControllerV1) Cancel(ctx context.Context, req *v1.CancelReq) (res *v1.CancelRes, err error) {
+	out, err := service.Order().Cancel(ctx, model.CancelOrderInput{
+		OrderId: req.OrderId,
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	return &v1.CancelRes{
+		OrderId:          out.OrderId,
+		ProductId:        out.ProductId,
+		ReleasedQuantity: out.ReleasedQuantity,
+		AvailableStock:   out.AvailableStock,
+		AlreadyCancelled: out.AlreadyCancelled,
+	}, nil
+}

@@ -18,3 +18,16 @@ type CreateRes struct {
 	Quantity       int64  `json:"quantity" dc:"下单数量"`
 	RemainingStock int64  `json:"remainingStock" dc:"剩余库存"`
 }
+
+type CancelReq struct {
+	g.Meta  `path:"/order/cancel" method:"delete" tags:"Order" summary:"Cancel order and release stock"`
+	OrderId int64 `json:"orderId" v:"required|min:1#orderId不能为空|orderId必须大于0" dc:"订单ID"`
+}
+
+type CancelRes struct {
+	OrderId          int64 `json:"orderId" dc:"订单ID"`
+	ProductId        int64 `json:"productId" dc:"商品ID"`
+	ReleasedQuantity int64 `json:"releasedQuantity" dc:"释放库存数量"`
+	AvailableStock   int64 `json:"availableStock" dc:"释放后可用库存"`
+	AlreadyCancelled bool  `json:"alreadyCancelled" dc:"是否已是取消状态"`
+}

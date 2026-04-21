@@ -13,3 +13,15 @@ type CreateOrderOutput struct {
 	Quantity       int64
 	RemainingStock int64
 }
+
+type CancelOrderInput struct {
+	OrderId int64
+}
+
+type CancelOrderOutput struct {
+	OrderId          int64
+	ProductId        int64
+	ReleasedQuantity int64
+	AvailableStock   int64
+	AlreadyCancelled bool
+}
