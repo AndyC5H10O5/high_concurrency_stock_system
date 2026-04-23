@@ -8,8 +8,8 @@ import (
 	"github.com/google/uuid"
 	"high_concurrency_stock_system/internal/dao"
 	"high_concurrency_stock_system/internal/model"
-	"high_concurrency_stock_system/internal/model/entity"
 	"high_concurrency_stock_system/internal/model/do"
+	"high_concurrency_stock_system/internal/model/entity"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/errors/gerror"
@@ -34,7 +34,7 @@ func init() {
 }
 
 func NewOrder() *sOrder {
-	return &sOrder{}  // 实际服务
+	return &sOrder{} // 实际服务
 }
 
 func RegisterOrder(i IOrder) {
@@ -67,7 +67,16 @@ func (s *sOrder) Create(ctx context.Context, in model.CreateOrderInput) (out mod
 	var (
 		stockColumns = dao.Stock.Columns()
 		orderNo      = generateOrderNo()
+		reserved     bool
 	)
+
+	reserved, err = s.reserveStockByLua(ctx, in.ProductId, in.Quantity)
+	if err != nil {
+		return out, err
+	}
+	if !reserved {
+		return out, gerror.New("库存不足")
+	}
 
 	// 事务开启
 	err = g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
@@ -129,6 +138,12 @@ func (s *sOrder) Create(ctx context.Context, in model.CreateOrderInput) (out mod
 		}
 		return nil // 事务提交
 	})
+	if err != nil {
+		releaseErr := s.releaseStockByLua(ctx, in.ProductId, in.Quantity)
+		if releaseErr != nil {
+			g.Log().Errorf(ctx, "redis compensation failed, productId=%d, quantity=%d, err=%v", in.ProductId, in.Quantity, releaseErr)
+		}
+	}
 
 	return out, err
 }

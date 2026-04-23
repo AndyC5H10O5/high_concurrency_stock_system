@@ -2,7 +2,9 @@ package cmd
 
 import (
 	"context"
+	"strings"
 
+	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/net/ghttp"
 	"github.com/gogf/gf/v2/os/gcmd"
@@ -17,6 +19,9 @@ var (
 		Usage: "main",
 		Brief: "start http server",
 		Func: func(ctx context.Context, parser *gcmd.Parser) (err error) {
+			if err = checkRedisHealth(ctx); err != nil {
+				return err
+			}
 			s := g.Server()
 			s.Group("/", func(group *ghttp.RouterGroup) {
 				group.Middleware(ghttp.MiddlewareHandlerResponse)
@@ -30,3 +35,15 @@ var (
 		},
 	}
 )
+
+func checkRedisHealth(ctx context.Context) error {
+	pingResult, err := g.Redis().Do(ctx, "PING")
+	if err != nil {
+		return gerror.Wrap(err, "redis health check failed")
+	}
+	if !strings.EqualFold(pingResult.String(), "PONG") {
+		return gerror.Newf("unexpected redis ping result: %s", pingResult.String())
+	}
+	g.Log().Info(ctx, "redis health check passed")
+	return nil
+}
