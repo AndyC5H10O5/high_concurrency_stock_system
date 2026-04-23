@@ -2,17 +2,12 @@ package service
 
 import (
 	"context"
-	"fmt"
 
 	"high_concurrency_stock_system/internal/dao"
 
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/util/gconv"
-)
-
-const (
-	redisStockKeyPattern = "stock:available:%d"
 )
 
 const redisReserveStockLua = `
@@ -35,10 +30,6 @@ end
 return redis.call("INCRBY", KEYS[1], releaseQty)
 `
 
-func (s *sOrder) stockCacheKey(productID int64) string {
-	return fmt.Sprintf(redisStockKeyPattern, productID)
-}
-
 func (s *sOrder) reserveStockByLua(ctx context.Context, productID, quantity int64) (bool, error) {
 	if quantity <= 0 {
 		return false, gerror.New("下单数量必须大于0")
@@ -48,7 +39,7 @@ func (s *sOrder) reserveStockByLua(ctx context.Context, productID, quantity int6
 		return false, err
 	}
 
-	result, err := g.Redis().Do(ctx, "EVAL", redisReserveStockLua, 1, s.stockCacheKey(productID), quantity)
+	result, err := g.Redis().Do(ctx, "EVAL", redisReserveStockLua, 1, stockCacheKey(productID), quantity)
 	if err != nil {
 		return false, gerror.Wrap(err, "redis reserve stock failed")
 	}
@@ -72,7 +63,7 @@ func (s *sOrder) releaseStockByLua(ctx context.Context, productID, quantity int6
 		return nil
 	}
 
-	result, err := g.Redis().Do(ctx, "EVAL", redisReleaseStockLua, 1, s.stockCacheKey(productID), quantity)
+	result, err := g.Redis().Do(ctx, "EVAL", redisReleaseStockLua, 1, stockCacheKey(productID), quantity)
 	if err != nil {
 		return gerror.Wrap(err, "redis release stock failed")
 	}
@@ -84,7 +75,7 @@ func (s *sOrder) releaseStockByLua(ctx context.Context, productID, quantity int6
 }
 
 func (s *sOrder) ensureStockKeyLoaded(ctx context.Context, productID int64) error {
-	key := s.stockCacheKey(productID)
+	key := stockCacheKey(productID)
 	existsResult, err := g.Redis().Do(ctx, "EXISTS", key)
 	if err != nil {
 		return gerror.Wrap(err, "redis key exists check failed")

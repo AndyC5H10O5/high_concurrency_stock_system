@@ -18,3 +18,7 @@ data:
         address: "127.0.0.1:6379"
         pass: ""
         db: 0
+        # --- 连接池核心配置 ---
+        maxActive: 300
+        minIdle: 40
+        waitTimeout: "4s"

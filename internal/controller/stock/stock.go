@@ -29,3 +29,18 @@ func (c *ControllerV1) Add(ctx context.Context, req *v1.AddReq) (res *v1.AddRes,
 		AvailableStock: out.AvailableStock,
 	}, nil
 }
+
+func (c *ControllerV1) Set(ctx context.Context, req *v1.SetReq) (res *v1.SetRes, err error) {
+	out, err := service.Stock().Set(ctx, service.SetStockInput{
+		ProductId: req.ProductId,
+		Quantity:  req.Quantity,
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	return &v1.SetRes{
+		ProductId:      out.ProductId,
+		AvailableStock: out.AvailableStock,
+	}, nil
+}
