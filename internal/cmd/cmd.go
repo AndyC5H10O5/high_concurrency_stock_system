@@ -11,6 +11,7 @@ import (
 
 	"high_concurrency_stock_system/internal/controller/order"
 	"high_concurrency_stock_system/internal/controller/stock"
+	"high_concurrency_stock_system/internal/service"
 )
 
 var (
@@ -30,6 +31,11 @@ var (
 					stock.NewV1(),
 				)
 			})
+			go func() {
+				if consumeErr := service.OrderConsumer().Start(ctx); consumeErr != nil {
+					g.Log().Error(ctx, consumeErr)
+				}
+			}()
 			s.Run()
 			return nil
 		},

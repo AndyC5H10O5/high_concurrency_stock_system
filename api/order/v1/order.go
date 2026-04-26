@@ -12,11 +12,9 @@ type CreateReq struct {
 }
 
 type CreateRes struct {
-	OrderId        int64  `json:"orderId" dc:"订单ID"`
-	OrderNo        string `json:"orderNo" dc:"订单号"`
-	ProductId      int64  `json:"productId" dc:"商品ID"`
-	Quantity       int64  `json:"quantity" dc:"下单数量"`
-	RemainingStock int64  `json:"remainingStock" dc:"剩余库存"`
+	Accepted bool   `json:"accepted" dc:"是否已受理"`
+	OrderNo  string `json:"orderNo" dc:"订单号"`
+	Message  string `json:"message" dc:"受理提示"`
 }
 
 type CancelReq struct {

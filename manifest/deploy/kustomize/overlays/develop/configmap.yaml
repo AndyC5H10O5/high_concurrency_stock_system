@@ -22,3 +22,10 @@ data:
         maxActive: 300
         minIdle: 40
         waitTimeout: "4s"
+
+    kafka:
+      default:
+        brokers:
+          - "127.0.0.1:9092"
+        topic: "order.create"
+        groupId: "order-create-consumer"

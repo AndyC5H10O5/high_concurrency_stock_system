@@ -1,0 +1,43 @@
+package service
+
+import (
+	"context"
+
+	"github.com/gogf/gf/v2/frame/g"
+)
+
+// orderKafkaConfig 定义阶段三异步链路中，生产者与消费者共用的最小 Kafka 配置集。
+type orderKafkaConfig struct {
+	Brokers []string
+	Topic   string
+	GroupID string
+}
+
+// getOrderKafkaConfig 统一读取 Kafka 配置，并在配置缺失时提供本地保守默认值，
+// 避免开发环境因漏配导致服务无法启动。
+func getOrderKafkaConfig(ctx context.Context) orderKafkaConfig {
+	// brokers 使用数组形式，便于后续平滑扩展到多 broker 集群。
+	brokers := g.Cfg().MustGet(ctx, "kafka.default.brokers").Strings()
+	if len(brokers) == 0 {
+		brokers = []string{"127.0.0.1:9092"}
+	}
+
+	// topic 默认指向下单创建事件流。
+	topic := g.Cfg().MustGet(ctx, "kafka.default.topic", "order.create").String()
+	if topic == "" {
+		topic = "order.create"
+	}
+
+	// groupId 用于 consumer group 模式，支持后续横向扩容消费。
+	groupID := g.Cfg().MustGet(ctx, "kafka.default.groupId", "order-create-consumer").String()
+	if groupID == "" {
+		groupID = "order-create-consumer"
+	}
+
+	// 类型收敛：brokers 是数组、topic/group 是字符串，先整理成结构体，调用方更简洁。
+	return orderKafkaConfig{
+		Brokers: brokers,
+		Topic:   topic,
+		GroupID: groupID,
+	}
+}

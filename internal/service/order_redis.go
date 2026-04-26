@@ -30,12 +30,12 @@ end
 return redis.call("INCRBY", KEYS[1], releaseQty)
 `
 
-func (s *sOrderCreate) reserveStockByLua(ctx context.Context, productID, quantity int64) (bool, error) {
+func reserveStockByLua(ctx context.Context, productID, quantity int64) (bool, error) {
 	if quantity <= 0 {
 		return false, gerror.New("下单数量必须大于0")
 	}
 
-	if err := s.ensureStockKeyLoaded(ctx, productID); err != nil {
+	if err := ensureStockKeyLoaded(ctx, productID); err != nil {
 		return false, err
 	}
 
@@ -58,7 +58,7 @@ func (s *sOrderCreate) reserveStockByLua(ctx context.Context, productID, quantit
 	}
 }
 
-func (s *sOrderCreate) releaseStockByLua(ctx context.Context, productID, quantity int64) error {
+func releaseStockByLua(ctx context.Context, productID, quantity int64) error {
 	if quantity <= 0 {
 		return nil
 	}
@@ -74,7 +74,7 @@ func (s *sOrderCreate) releaseStockByLua(ctx context.Context, productID, quantit
 	return nil
 }
 
-func (s *sOrderCreate) ensureStockKeyLoaded(ctx context.Context, productID int64) error {
+func ensureStockKeyLoaded(ctx context.Context, productID int64) error {
 	key := stockCacheKey(productID)
 	existsResult, err := g.Redis().Do(ctx, "EXISTS", key)
 	if err != nil {
@@ -99,4 +99,16 @@ func (s *sOrderCreate) ensureStockKeyLoaded(ctx context.Context, productID int64
 		return gerror.Wrap(err, "redis setnx stock key failed")
 	}
 	return nil
+}
+
+func (s *sOrderCreate) reserveStockByLua(ctx context.Context, productID, quantity int64) (bool, error) {
+	return reserveStockByLua(ctx, productID, quantity)
+}
+
+func (s *sOrderCreate) releaseStockByLua(ctx context.Context, productID, quantity int64) error {
+	return releaseStockByLua(ctx, productID, quantity)
+}
+
+func (s *sOrderCreate) ensureStockKeyLoaded(ctx context.Context, productID int64) error {
+	return ensureStockKeyLoaded(ctx, productID)
 }

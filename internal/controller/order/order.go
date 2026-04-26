@@ -16,7 +16,7 @@ func NewV1() order.IOrderV1 {
 }
 
 func (c *ControllerV1) Create(ctx context.Context, req *v1.CreateReq) (res *v1.CreateRes, err error) {
-	out, err := service.OrderCreate().Create(ctx, model.CreateOrderInput{
+	out, err := service.OrderProducer().Create(ctx, model.CreateOrderInput{
 		UserId:    req.UserId,
 		ProductId: req.ProductId,
 		Quantity:  req.Quantity,
@@ -26,11 +26,9 @@ func (c *ControllerV1) Create(ctx context.Context, req *v1.CreateReq) (res *v1.C
 	}
 
 	return &v1.CreateRes{
-		OrderId:        out.OrderId,
-		OrderNo:        out.OrderNo,
-		ProductId:      out.ProductId,
-		Quantity:       out.Quantity,
-		RemainingStock: out.RemainingStock,
+		Accepted: out.Accepted,
+		OrderNo:  out.OrderNo,
+		Message:  out.Message,
 	}, nil
 }
 
