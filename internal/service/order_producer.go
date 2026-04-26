@@ -8,7 +8,6 @@ import (
 	"high_concurrency_stock_system/internal/model"
 
 	"github.com/gogf/gf/v2/errors/gerror"
-	"github.com/segmentio/kafka-go"
 )
 
 type CreateOrderAcceptedOutput struct {
@@ -75,23 +74,15 @@ func (s *sOrderProducer) Create(ctx context.Context, in model.CreateOrderInput) 
 		return out, gerror.Wrap(err, "marshal order message failed")
 	}
 
-	cfg := getOrderKafkaConfig(ctx)
-	writer := &kafka.Writer{
-		Addr:         kafka.TCP(cfg.Brokers...),
-		Topic:        cfg.Topic,
-		RequiredAcks: kafka.RequireAll,
-		Balancer:     &kafka.Hash{},
-	}
-	defer writer.Close()
-
-	writeErr := writer.WriteMessages(ctx, kafka.Message{
-		Key:   []byte(orderNo),
-		Value: msgBody,
-		Time:  time.Now(),
+	enqueueErr := OrderAsyncDispatcher().Enqueue(orderAsyncTask{
+		OrderNo:   orderNo,
+		ProductID: in.ProductId,
+		Quantity:  in.Quantity,
+		Payload:   msgBody,
 	})
-	if writeErr != nil {
+	if enqueueErr != nil {
 		_ = releaseStockByLua(ctx, in.ProductId, in.Quantity)
-		return out, gerror.Wrap(writeErr, "publish order message failed")
+		return out, gerror.Wrap(enqueueErr, "enqueue order message failed")
 	}
 
 	out = CreateOrderAcceptedOutput{

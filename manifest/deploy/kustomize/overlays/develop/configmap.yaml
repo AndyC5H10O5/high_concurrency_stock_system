@@ -30,3 +30,7 @@ data:
         topic: "order.create"
         dlqTopic: "order.create.dlq"
         groupId: "order-create-consumer"
+        queueSize: 4096
+        batchSize: 100
+        batchTimeout: "10ms"
+        maxRetry: 3
