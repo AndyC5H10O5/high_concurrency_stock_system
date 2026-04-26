@@ -28,4 +28,5 @@ data:
         brokers:
           - "127.0.0.1:9092"
         topic: "order.create"
+        dlqTopic: "order.create.dlq"
         groupId: "order-create-consumer"

@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -22,6 +23,16 @@ type IOrderConsumer interface {
 }
 
 type sOrderConsumer struct{}
+
+type orderDLQMessage struct {
+	SourceTopic     string `json:"sourceTopic"`
+	SourcePartition int    `json:"sourcePartition"`
+	SourceOffset    int64  `json:"sourceOffset"`
+	SourceKey       string `json:"sourceKey"`
+	PayloadBase64   string `json:"payloadBase64"`
+	ErrorMessage    string `json:"errorMessage"`
+	FailedAt        int64  `json:"failedAt"`
+}
 
 func init() {
 	RegisterOrderConsumer(NewOrderConsumer())
@@ -71,8 +82,18 @@ func (s *sOrderConsumer) Start(ctx context.Context) error {
 
 		processErr := s.processOrderCreateMessage(ctx, msg.Value)
 		if processErr != nil {
-			g.Log().Errorf(ctx, "process order message failed: %v", processErr)
-			time.Sleep(500 * time.Millisecond)
+			dlqErr := s.publishToDLQ(ctx, cfg, msg, processErr)
+			if dlqErr != nil {
+				g.Log().Errorf(ctx, "process order message failed, and publish dlq failed: processErr=%v, dlqErr=%v", processErr, dlqErr)
+				time.Sleep(500 * time.Millisecond)
+				continue
+			}
+			g.Log().Warningf(ctx, "process order message failed, moved to dlq: topic=%s partition=%d offset=%d err=%v", msg.Topic, msg.Partition, msg.Offset, processErr)
+			if commitErr := reader.CommitMessages(ctx, msg); commitErr != nil {
+				g.Log().Errorf(ctx, "commit kafka message after dlq failed: %v", commitErr)
+				time.Sleep(500 * time.Millisecond)
+				continue
+			}
 			continue
 		}
 
@@ -80,6 +101,38 @@ func (s *sOrderConsumer) Start(ctx context.Context) error {
 			g.Log().Errorf(ctx, "commit kafka message failed: %v", commitErr)
 		}
 	}
+}
+
+func (s *sOrderConsumer) publishToDLQ(ctx context.Context, cfg orderKafkaConfig, msg kafka.Message, processErr error) error {
+	dlqPayload, err := json.Marshal(orderDLQMessage{
+		SourceTopic:     msg.Topic,
+		SourcePartition: msg.Partition,
+		SourceOffset:    msg.Offset,
+		SourceKey:       string(msg.Key),
+		PayloadBase64:   base64.StdEncoding.EncodeToString(msg.Value),
+		ErrorMessage:    processErr.Error(),
+		FailedAt:        time.Now().UnixMilli(),
+	})
+	if err != nil {
+		return gerror.Wrap(err, "marshal dlq payload failed")
+	}
+
+	writer := &kafka.Writer{
+		Addr:         kafka.TCP(cfg.Brokers...),
+		Topic:        cfg.DLQTopic,
+		RequiredAcks: kafka.RequireAll,
+		Balancer:     &kafka.Hash{},
+	}
+	defer writer.Close()
+
+	if writeErr := writer.WriteMessages(ctx, kafka.Message{
+		Key:   msg.Key,
+		Value: dlqPayload,
+		Time:  time.Now(),
+	}); writeErr != nil {
+		return gerror.Wrap(writeErr, "write dlq message failed")
+	}
+	return nil
 }
 
 func (s *sOrderConsumer) processOrderCreateMessage(ctx context.Context, payload []byte) error {
