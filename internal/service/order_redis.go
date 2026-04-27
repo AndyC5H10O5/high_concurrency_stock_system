@@ -100,15 +100,3 @@ func ensureStockKeyLoaded(ctx context.Context, productID int64) error {
 	}
 	return nil
 }
-
-func (s *sOrderCreate) reserveStockByLua(ctx context.Context, productID, quantity int64) (bool, error) {
-	return reserveStockByLua(ctx, productID, quantity)
-}
-
-func (s *sOrderCreate) releaseStockByLua(ctx context.Context, productID, quantity int64) error {
-	return releaseStockByLua(ctx, productID, quantity)
-}
-
-func (s *sOrderCreate) ensureStockKeyLoaded(ctx context.Context, productID int64) error {
-	return ensureStockKeyLoaded(ctx, productID)
-}

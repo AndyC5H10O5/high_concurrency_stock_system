@@ -23,10 +23,10 @@ var (
 			if err = checkRedisHealth(ctx); err != nil {
 				return err
 			}
-			if err = service.OrderAsyncDispatcher().Start(ctx); err != nil {
+			if err = service.OrderKafkaProducer().Start(ctx); err != nil {
 				return err
 			}
-			defer service.OrderAsyncDispatcher().Stop(context.Background())
+			defer service.OrderKafkaProducer().Stop(context.Background())
 			s := g.Server()
 			s.Group("/", func(group *ghttp.RouterGroup) {
 				group.Middleware(ghttp.MiddlewareHandlerResponse)

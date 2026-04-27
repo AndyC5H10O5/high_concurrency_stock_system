@@ -2,12 +2,12 @@ package service
 
 import (
 	"context"
-	"encoding/json"
-	"time"
 
 	"high_concurrency_stock_system/internal/model"
 
 	"github.com/gogf/gf/v2/errors/gerror"
+	"github.com/gogf/gf/v2/os/gtime"
+	"github.com/google/uuid"
 )
 
 type CreateOrderAcceptedOutput struct {
@@ -53,7 +53,7 @@ func OrderProducer() IOrderProducer {
 
 func (s *sOrderProducer) Create(ctx context.Context, in model.CreateOrderInput) (out CreateOrderAcceptedOutput, err error) {
 	// 唯一id生成：存在时间开销
-	orderNo := generateOrderNo()
+	orderNo := "ORD-" + uuid.NewString()
 
 	reserved, err := reserveStockByLua(ctx, in.ProductId, in.Quantity)
 	if err != nil {
@@ -63,27 +63,17 @@ func (s *sOrderProducer) Create(ctx context.Context, in model.CreateOrderInput) 
 		return out, gerror.New("库存不足")
 	}
 
-	msgBody, err := json.Marshal(orderCreateMessage{
+	msg := orderCreateMessage{
 		OrderNo:   orderNo,
 		UserID:    in.UserId,
 		ProductID: in.ProductId,
 		Quantity:  in.Quantity,
-		CreatedAt: time.Now().UnixMilli(),
-	})
-	if err != nil {
-		_ = releaseStockByLua(ctx, in.ProductId, in.Quantity)
-		return out, gerror.Wrap(err, "marshal order message failed")
+		CreatedAt: gtime.Now().UnixMilli(),
 	}
 
-	enqueueErr := OrderAsyncDispatcher().Enqueue(orderAsyncTask{
-		OrderNo:   orderNo,
-		ProductID: in.ProductId,
-		Quantity:  in.Quantity,
-		Payload:   msgBody,
-	})
-	if enqueueErr != nil {
+	if publishErr := OrderKafkaProducer().PublishAsync(ctx, msg); publishErr != nil {
 		_ = releaseStockByLua(ctx, in.ProductId, in.Quantity)
-		return out, gerror.Wrap(enqueueErr, "enqueue order message failed")
+		return out, gerror.Wrap(publishErr, "publish order message failed")
 	}
 
 	out = CreateOrderAcceptedOutput{

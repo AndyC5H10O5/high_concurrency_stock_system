@@ -11,7 +11,7 @@
 
 - 阶段一（已完成）：GoFrame + MySQL 同步链路 baseline。
 - 阶段二（已完成）：Redis 预扣库存 + Lua 原子扣减 + 失败补偿回滚。
-- 阶段三（规划中）：Kafka 异步下单与重试/死信机制。
+- 阶段三（已完成）：Kafka 异步下单（生产者直连 Kafka Async）+ 消费落库 + DLQ。
 - 阶段四（规划中）：go-zero 微服务拆分与治理能力。
 
 ## 阶段成果
@@ -42,6 +42,7 @@
 - 语言与框架：Go, GoFrame v2
 - 数据库：MySQL
 - 缓存：Redis（Lua 原子脚本）
+- 消息队列：Kafka（异步下单 + 死信队列）
 - 压测：JMeter
 
 ## 系统主要结构
@@ -67,10 +68,11 @@
 
 - DB 连接：`database.default`
 - Redis 连接与连接池：`redis.default`
-- 当前示例已包含 Redis 连接池基础参数（`maxActive`、`minIdle`、`waitTimeout`）。
+- Kafka 核心配置：`kafka.default.brokers/topic/dlqTopic/groupId`
+- 当前示例已包含 Redis 连接池基础参数（`maxActive`、`maxIdle`、`idleTimeout`、`wait`）。
 
 ## 下一步计划
 
-- 引入阶段三 Kafka 异步链路，解耦“下单请求”与“库存/订单落库”。
+- 补充 Kafka 失败消息回放工具与可观测指标，提升异步链路可运维性。
 - 补充定时对账与自动修复机制，进一步收敛 Redis/DB 最终一致性。
 - 完善自动化测试、可观测性与 CI 流水线。

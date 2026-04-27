@@ -2,21 +2,16 @@ package service
 
 import (
 	"context"
-	"time"
 
 	"github.com/gogf/gf/v2/frame/g"
 )
 
 // orderKafkaConfig 定义阶段三异步链路中，生产者与消费者共用的最小 Kafka 配置集。
 type orderKafkaConfig struct {
-	Brokers      []string
-	Topic        string
-	DLQTopic     string
-	GroupID      string
-	QueueSize    int
-	BatchSize    int
-	BatchTimeout time.Duration
-	MaxRetry     int
+	Brokers  []string
+	Topic    string
+	DLQTopic string
+	GroupID  string
 }
 
 // getOrderKafkaConfig 统一读取 Kafka 配置，并在配置缺失时提供本地保守默认值，
@@ -46,35 +41,11 @@ func getOrderKafkaConfig(ctx context.Context) orderKafkaConfig {
 		dlqTopic = "order.create.dlq"
 	}
 
-	queueSize := g.Cfg().MustGet(ctx, "kafka.default.queueSize", 4096).Int()
-	if queueSize <= 0 {
-		queueSize = 4096
-	}
-
-	batchSize := g.Cfg().MustGet(ctx, "kafka.default.batchSize", 100).Int()
-	if batchSize <= 0 {
-		batchSize = 100
-	}
-
-	batchTimeout, parseErr := time.ParseDuration(g.Cfg().MustGet(ctx, "kafka.default.batchTimeout", "10ms").String())
-	if parseErr != nil || batchTimeout <= 0 {
-		batchTimeout = 10 * time.Millisecond
-	}
-
-	maxRetry := g.Cfg().MustGet(ctx, "kafka.default.maxRetry", 3).Int()
-	if maxRetry < 0 {
-		maxRetry = 3
-	}
-
 	// 类型收敛：brokers 是数组、topic/group 是字符串，先整理成结构体，调用方更简洁。
 	return orderKafkaConfig{
-		Brokers:      brokers,
-		Topic:        topic,
-		DLQTopic:     dlqTopic,
-		GroupID:      groupID,
-		QueueSize:    queueSize,
-		BatchSize:    batchSize,
-		BatchTimeout: batchTimeout,
-		MaxRetry:     maxRetry,
+		Brokers:  brokers,
+		Topic:    topic,
+		DLQTopic: dlqTopic,
+		GroupID:  groupID,
 	}
 }
