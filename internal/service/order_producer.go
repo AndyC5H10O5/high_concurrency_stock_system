@@ -52,6 +52,7 @@ func OrderProducer() IOrderProducer {
 }
 
 func (s *sOrderProducer) Create(ctx context.Context, in model.CreateOrderInput) (out CreateOrderAcceptedOutput, err error) {
+	// 唯一id生成：存在时间开销
 	orderNo := generateOrderNo()
 
 	reserved, err := reserveStockByLua(ctx, in.ProductId, in.Quantity)
