@@ -30,3 +30,4 @@ data:
         topic: "order.create"
         dlqTopic: "order.create.dlq"
         groupId: "order-create-consumer"
+        consumerConcurrency: 16

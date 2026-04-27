@@ -8,10 +8,11 @@ import (
 
 // orderKafkaConfig 定义阶段三异步链路中，生产者与消费者共用的最小 Kafka 配置集。
 type orderKafkaConfig struct {
-	Brokers  []string
-	Topic    string
-	DLQTopic string
-	GroupID  string
+	Brokers             []string
+	Topic               string
+	DLQTopic            string
+	GroupID             string
+	ConsumerConcurrency int
 }
 
 // getOrderKafkaConfig 统一读取 Kafka 配置，并在配置缺失时提供本地保守默认值，
@@ -41,11 +42,17 @@ func getOrderKafkaConfig(ctx context.Context) orderKafkaConfig {
 		dlqTopic = "order.create.dlq"
 	}
 
+	consumerConcurrency := g.Cfg().MustGet(ctx, "kafka.default.consumerConcurrency", 6).Int()
+	if consumerConcurrency <= 0 {
+		consumerConcurrency = 1
+	}
+
 	// 类型收敛：brokers 是数组、topic/group 是字符串，先整理成结构体，调用方更简洁。
 	return orderKafkaConfig{
-		Brokers:  brokers,
-		Topic:    topic,
-		DLQTopic: dlqTopic,
-		GroupID:  groupID,
+		Brokers:             brokers,
+		Topic:               topic,
+		DLQTopic:            dlqTopic,
+		GroupID:             groupID,
+		ConsumerConcurrency: consumerConcurrency,
 	}
 }

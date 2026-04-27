@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"sync"
 	"time"
 
 	"high_concurrency_stock_system/internal/consts"
@@ -49,25 +50,43 @@ func OrderConsumer() IOrderConsumer {
 
 func (s *sOrderConsumer) Start(ctx context.Context) error {
 	cfg := getOrderKafkaConfig(ctx)
-	reader := kafka.NewReader(kafka.ReaderConfig{
-		Brokers:        cfg.Brokers,
-		GroupID:        cfg.GroupID,
-		Topic:          cfg.Topic,
-		MinBytes:       1,
-		MaxBytes:       10e6,
-		CommitInterval: 0,
-	})
-	defer reader.Close()
+	n := cfg.ConsumerConcurrency
+	if n <= 0 {
+		n = 1
+	}
 
-	g.Log().Infof(ctx, "order consumer started, brokers=%v, topic=%s, group=%s", cfg.Brokers, cfg.Topic, cfg.GroupID)
+	g.Log().Infof(ctx, "order consumer starting, workers=%d, brokers=%v, topic=%s, group=%s", n, cfg.Brokers, cfg.Topic, cfg.GroupID)
 
+	var wg sync.WaitGroup
+	for i := 0; i < n; i++ {
+		wg.Add(1)
+		workerID := i
+		go func() {
+			defer wg.Done()
+			reader := kafka.NewReader(kafka.ReaderConfig{
+				Brokers:        cfg.Brokers,
+				GroupID:        cfg.GroupID,
+				Topic:          cfg.Topic,
+				MinBytes:       1,
+				MaxBytes:       10e6,
+				CommitInterval: time.Second,
+			})
+			defer reader.Close()
+			s.runOrderConsumerWorker(ctx, cfg, reader, workerID)
+		}()
+	}
+	wg.Wait()
+	return nil
+}
+
+func (s *sOrderConsumer) runOrderConsumerWorker(ctx context.Context, cfg orderKafkaConfig, reader *kafka.Reader, workerID int) {
 	for {
 		msg, err := reader.FetchMessage(ctx)
 		if err != nil {
 			if ctx.Err() != nil {
-				return nil
+				return
 			}
-			g.Log().Errorf(ctx, "fetch kafka message failed: %v", err)
+			g.Log().Errorf(ctx, "fetch kafka message failed, worker=%d: %v", workerID, err)
 			time.Sleep(500 * time.Millisecond)
 			continue
 		}
@@ -76,13 +95,13 @@ func (s *sOrderConsumer) Start(ctx context.Context) error {
 		if processErr != nil {
 			dlqErr := s.publishToDLQ(ctx, cfg, msg, processErr)
 			if dlqErr != nil {
-				g.Log().Errorf(ctx, "process order message failed, and publish dlq failed: processErr=%v, dlqErr=%v", processErr, dlqErr)
+				g.Log().Errorf(ctx, "process order message failed, worker=%d, and publish dlq failed: processErr=%v, dlqErr=%v", workerID, processErr, dlqErr)
 				time.Sleep(500 * time.Millisecond)
 				continue
 			}
-			g.Log().Warningf(ctx, "process order message failed, moved to dlq: topic=%s partition=%d offset=%d err=%v", msg.Topic, msg.Partition, msg.Offset, processErr)
+			g.Log().Warningf(ctx, "process order message failed, worker=%d, moved to dlq: topic=%s partition=%d offset=%d err=%v", workerID, msg.Topic, msg.Partition, msg.Offset, processErr)
 			if commitErr := reader.CommitMessages(ctx, msg); commitErr != nil {
-				g.Log().Errorf(ctx, "commit kafka message after dlq failed: %v", commitErr)
+				g.Log().Errorf(ctx, "commit kafka message after dlq failed, worker=%d: %v", workerID, commitErr)
 				time.Sleep(500 * time.Millisecond)
 				continue
 			}
@@ -90,7 +109,7 @@ func (s *sOrderConsumer) Start(ctx context.Context) error {
 		}
 
 		if commitErr := reader.CommitMessages(ctx, msg); commitErr != nil {
-			g.Log().Errorf(ctx, "commit kafka message failed: %v", commitErr)
+			g.Log().Errorf(ctx, "commit kafka message failed, worker=%d: %v", workerID, commitErr)
 		}
 	}
 }
