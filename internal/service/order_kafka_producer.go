@@ -127,7 +127,7 @@ func (s *sOrderKafkaProducer) handleCompletion(messages []kafka.Message, err err
 			continue
 		}
 		rollbackCtx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-		releaseErr := releaseStockByLua(rollbackCtx, orderMsg.ProductID, orderMsg.Quantity)
+		releaseErr := releaseReservedStockAndPendingOrderByLua(rollbackCtx, orderMsg.OrderNo, orderMsg.ProductID, orderMsg.Quantity)
 		cancel()
 		if releaseErr != nil {
 			g.Log().Errorf(

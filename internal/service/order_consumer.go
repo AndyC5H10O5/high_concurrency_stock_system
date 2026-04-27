@@ -148,7 +148,7 @@ func (s *sOrderConsumer) processOrderCreateMessage(ctx context.Context, payload 
 	stockColumns := dao.Stock.Columns()
 	orderColumns := dao.Orders.Columns()
 
-	return g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+	txErr := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 		existingCount, countErr := tx.Model(dao.Orders.Table()).
 			Ctx(ctx).
 			Where(orderColumns.OrderNo, msg.OrderNo).
@@ -200,4 +200,12 @@ func (s *sOrderConsumer) processOrderCreateMessage(ctx context.Context, payload 
 		}
 		return nil
 	})
+	if txErr != nil {
+		return txErr
+	}
+
+	if _, delErr := g.Redis().Do(ctx, "DEL", orderPendingCacheKey(msg.OrderNo)); delErr != nil {
+		g.Log().Warningf(ctx, "delete pending order key failed, orderNo=%s err=%v", msg.OrderNo, delErr)
+	}
+	return nil
 }

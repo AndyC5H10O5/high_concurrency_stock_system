@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 
 	"high_concurrency_stock_system/internal/model"
 
@@ -55,14 +56,6 @@ func (s *sOrderProducer) Create(ctx context.Context, in model.CreateOrderInput) 
 	// 唯一id生成：存在时间开销
 	orderNo := "ORD-" + uuid.NewString()
 
-	reserved, err := reserveStockByLua(ctx, in.ProductId, in.Quantity)
-	if err != nil {
-		return out, err
-	}
-	if !reserved {
-		return out, gerror.New("库存不足")
-	}
-
 	msg := orderCreateMessage{
 		OrderNo:   orderNo,
 		UserID:    in.UserId,
@@ -70,9 +63,21 @@ func (s *sOrderProducer) Create(ctx context.Context, in model.CreateOrderInput) 
 		Quantity:  in.Quantity,
 		CreatedAt: gtime.Now().UnixMilli(),
 	}
+	msgPayload, err := json.Marshal(msg)
+	if err != nil {
+		return out, gerror.Wrap(err, "marshal order message failed")
+	}
+
+	reserved, err := reserveStockAndStorePendingOrderByLua(ctx, orderNo, in.ProductId, in.Quantity, string(msgPayload))
+	if err != nil {
+		return out, err
+	}
+	if !reserved {
+		return out, gerror.New("库存不足")
+	}
 
 	if publishErr := OrderKafkaProducer().PublishAsync(ctx, msg); publishErr != nil {
-		_ = releaseStockByLua(ctx, in.ProductId, in.Quantity)
+		_ = releaseReservedStockAndPendingOrderByLua(ctx, orderNo, in.ProductId, in.Quantity)
 		return out, gerror.Wrap(publishErr, "publish order message failed")
 	}
 
