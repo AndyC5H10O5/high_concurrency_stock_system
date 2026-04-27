@@ -10,6 +10,7 @@ import (
 
 	"high_concurrency_stock_system/internal/consts"
 	"high_concurrency_stock_system/internal/dao"
+	"high_concurrency_stock_system/internal/model"
 	"high_concurrency_stock_system/internal/model/do"
 
 	"github.com/gogf/gf/v2/database/gdb"
@@ -24,16 +25,6 @@ type IOrderConsumer interface {
 }
 
 type sOrderConsumer struct{}
-
-type orderDLQMessage struct {
-	SourceTopic     string `json:"sourceTopic"`
-	SourcePartition int    `json:"sourcePartition"`
-	SourceOffset    int64  `json:"sourceOffset"`
-	SourceKey       string `json:"sourceKey"`
-	PayloadBase64   string `json:"payloadBase64"`
-	ErrorMessage    string `json:"errorMessage"`
-	FailedAt        int64  `json:"failedAt"`
-}
 
 func init() {
 	RegisterOrderConsumer(NewOrderConsumer())
@@ -105,7 +96,7 @@ func (s *sOrderConsumer) Start(ctx context.Context) error {
 }
 
 func (s *sOrderConsumer) publishToDLQ(ctx context.Context, cfg orderKafkaConfig, msg kafka.Message, processErr error) error {
-	dlqPayload, err := json.Marshal(orderDLQMessage{
+	dlqPayload, err := json.Marshal(model.OrderDLQMessage{
 		SourceTopic:     msg.Topic,
 		SourcePartition: msg.Partition,
 		SourceOffset:    msg.Offset,
@@ -137,7 +128,7 @@ func (s *sOrderConsumer) publishToDLQ(ctx context.Context, cfg orderKafkaConfig,
 }
 
 func (s *sOrderConsumer) processOrderCreateMessage(ctx context.Context, payload []byte) error {
-	var msg orderCreateMessage
+	var msg model.OrderCreateMessage
 	if err := json.Unmarshal(payload, &msg); err != nil {
 		return gerror.Wrap(err, "unmarshal order message failed")
 	}

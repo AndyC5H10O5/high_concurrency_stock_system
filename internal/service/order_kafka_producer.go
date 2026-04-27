@@ -6,6 +6,8 @@ import (
 	"sync"
 	"time"
 
+	"high_concurrency_stock_system/internal/model"
+
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/segmentio/kafka-go"
@@ -13,7 +15,7 @@ import (
 
 type IOrderKafkaProducer interface {
 	Start(ctx context.Context) error
-	PublishAsync(ctx context.Context, msg orderCreateMessage) error
+	PublishAsync(ctx context.Context, msg model.OrderCreateMessage) error
 	Stop(ctx context.Context)
 }
 
@@ -68,7 +70,7 @@ func (s *sOrderKafkaProducer) Start(ctx context.Context) error {
 	return nil
 }
 
-func (s *sOrderKafkaProducer) PublishAsync(ctx context.Context, msg orderCreateMessage) error {
+func (s *sOrderKafkaProducer) PublishAsync(ctx context.Context, msg model.OrderCreateMessage) error {
 	s.mu.RLock()
 	started := s.started
 	writer := s.writer
@@ -121,7 +123,7 @@ func (s *sOrderKafkaProducer) handleCompletion(messages []kafka.Message, err err
 
 	g.Log().Errorf(context.Background(), "async publish order message failed: err=%v count=%d", err, len(messages))
 	for _, message := range messages {
-		var orderMsg orderCreateMessage
+		var orderMsg model.OrderCreateMessage
 		if unmarshalErr := json.Unmarshal(message.Value, &orderMsg); unmarshalErr != nil {
 			g.Log().Errorf(context.Background(), "async rollback skipped, unmarshal payload failed: key=%s err=%v", string(message.Key), unmarshalErr)
 			continue

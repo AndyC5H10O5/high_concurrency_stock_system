@@ -11,22 +11,8 @@ import (
 	"github.com/google/uuid"
 )
 
-type CreateOrderAcceptedOutput struct {
-	Accepted bool
-	OrderNo  string
-	Message  string
-}
-
-type orderCreateMessage struct {
-	OrderNo   string `json:"orderNo"`
-	UserID    int64  `json:"userId"`
-	ProductID int64  `json:"productId"`
-	Quantity  int64  `json:"quantity"`
-	CreatedAt int64  `json:"createdAt"`
-}
-
 type IOrderProducer interface {
-	Create(ctx context.Context, in model.CreateOrderInput) (out CreateOrderAcceptedOutput, err error)
+	Create(ctx context.Context, in model.CreateOrderInput) (out model.CreateOrderAcceptedOutput, err error)
 }
 
 type sOrderProducer struct{}
@@ -52,11 +38,11 @@ func OrderProducer() IOrderProducer {
 	return localOrderProducer
 }
 
-func (s *sOrderProducer) Create(ctx context.Context, in model.CreateOrderInput) (out CreateOrderAcceptedOutput, err error) {
+func (s *sOrderProducer) Create(ctx context.Context, in model.CreateOrderInput) (out model.CreateOrderAcceptedOutput, err error) {
 	// 唯一id生成：存在时间开销
 	orderNo := "ORD-" + uuid.NewString()
 
-	msg := orderCreateMessage{
+	msg := model.OrderCreateMessage{
 		OrderNo:   orderNo,
 		UserID:    in.UserId,
 		ProductID: in.ProductId,
@@ -81,7 +67,7 @@ func (s *sOrderProducer) Create(ctx context.Context, in model.CreateOrderInput) 
 		return out, gerror.Wrap(publishErr, "publish order message failed")
 	}
 
-	out = CreateOrderAcceptedOutput{
+	out = model.CreateOrderAcceptedOutput{
 		Accepted: true,
 		OrderNo:  orderNo,
 		Message:  "已受理（异步）",
