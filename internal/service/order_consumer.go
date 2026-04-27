@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"high_concurrency_stock_system/internal/consts"
 	"high_concurrency_stock_system/internal/dao"
 	"high_concurrency_stock_system/internal/model/do"
 
@@ -204,7 +205,7 @@ func (s *sOrderConsumer) processOrderCreateMessage(ctx context.Context, payload 
 		return txErr
 	}
 
-	if _, delErr := g.Redis().Do(ctx, "DEL", orderPendingCacheKey(msg.OrderNo)); delErr != nil {
+	if _, delErr := g.Redis().Do(ctx, "DEL", consts.RedisOrderPendingKey(msg.OrderNo)); delErr != nil {
 		g.Log().Warningf(ctx, "delete pending order key failed, orderNo=%s err=%v", msg.OrderNo, delErr)
 	}
 	return nil

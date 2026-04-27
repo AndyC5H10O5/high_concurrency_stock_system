@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"high_concurrency_stock_system/internal/consts"
 	"high_concurrency_stock_system/internal/dao"
 	"high_concurrency_stock_system/internal/model/do"
 
@@ -149,7 +150,7 @@ func (s *sStock) Set(ctx context.Context, in SetStockInput) (out SetStockOutput,
 			return execErr
 		}
 
-		_, redisErr := g.Redis().Do(ctx, "SET", stockCacheKey(in.ProductId), in.Quantity)
+		_, redisErr := g.Redis().Do(ctx, "SET", consts.RedisStockKey(in.ProductId), in.Quantity)
 		if redisErr != nil {
 			return gerror.Wrap(redisErr, "redis set stock failed")
 		}
@@ -158,7 +159,7 @@ func (s *sStock) Set(ctx context.Context, in SetStockInput) (out SetStockOutput,
 	})
 	if err != nil {
 		if redisUpdated {
-			_, rollbackErr := g.Redis().Do(ctx, "SET", stockCacheKey(in.ProductId), oldStock)
+			_, rollbackErr := g.Redis().Do(ctx, "SET", consts.RedisStockKey(in.ProductId), oldStock)
 			if rollbackErr != nil {
 				g.Log().Errorf(ctx, "stock set redis rollback failed, productId=%d, oldStock=%d, err=%v", in.ProductId, oldStock, rollbackErr)
 			}

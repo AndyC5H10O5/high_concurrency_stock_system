@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 
+	"high_concurrency_stock_system/internal/consts"
 	"high_concurrency_stock_system/internal/dao"
 
 	"github.com/gogf/gf/v2/errors/gerror"
@@ -60,8 +61,8 @@ func reserveStockAndStorePendingOrderByLua(ctx context.Context, orderNo string, 
 		"EVAL",
 		redisReserveStockAndStoreOrderLua,
 		2,
-		stockCacheKey(productID),
-		orderPendingCacheKey(orderNo),
+		consts.RedisStockKey(productID),
+		consts.RedisOrderPendingKey(orderNo),
 		quantity,
 		orderPendingTTLSeconds,
 		orderJSON,
@@ -99,8 +100,8 @@ func releaseReservedStockAndPendingOrderByLua(ctx context.Context, orderNo strin
 		"EVAL",
 		redisReleaseReservedStockAndOrderLua,
 		2,
-		stockCacheKey(productID),
-		orderPendingCacheKey(orderNo),
+		consts.RedisStockKey(productID),
+		consts.RedisOrderPendingKey(orderNo),
 		quantity,
 	)
 	if err != nil {
@@ -114,7 +115,7 @@ func releaseReservedStockAndPendingOrderByLua(ctx context.Context, orderNo strin
 }
 
 func ensureStockKeyLoaded(ctx context.Context, productID int64) error {
-	key := stockCacheKey(productID)
+	key := consts.RedisStockKey(productID)
 	existsResult, err := g.Redis().Do(ctx, "EXISTS", key)
 	if err != nil {
 		return gerror.Wrap(err, "redis key exists check failed")
